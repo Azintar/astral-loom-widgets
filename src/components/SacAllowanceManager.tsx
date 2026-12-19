@@ -19,6 +19,8 @@ function validAddress(value: string): boolean {
 export function SacAllowanceManager({ tokenContractId, ownerAddress, spenders, network = 'testnet', rpcUrl, onUpdateAllowance, className = '' }: SacAllowanceManagerProps): React.ReactElement {
   const [rows, setRows] = useState<Array<{spender: SacSpender; amount: bigint | null; error?: string}>>([]);
   const [custom, setCustom] = useState('');
+  const [extraSpenders, setExtraSpenders] = useState<SacSpender[]>([]);
+  const allSpenders = [...spenders, ...extraSpenders];
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [refresh, setRefresh] = useState(0);
@@ -29,7 +31,7 @@ export function SacAllowanceManager({ tokenContractId, ownerAddress, spenders, n
     if (!validToken || !validOwner) { setRows([]); return; }
     const controller = new AbortController();
     const server = new rpc.Server(rpcUrl ?? preset.rpcUrl);
-    const unique = Array.from(new Map(spenders.filter(s => validAddress(s.address)).map(s => [s.address, s])).values());
+    const unique = Array.from(new Map(allSpenders.filter(s => validAddress(s.address)).map(s => [s.address, s])).values());
     const results = await Promise.all(unique.map(async spender => {
       try {
         const tx = new TransactionBuilder(new Account(SIMULATION_SOURCE_ACCOUNT, '0'), { fee: '100', networkPassphrase: preset.networkPassphrase })
@@ -44,13 +46,13 @@ export function SacAllowanceManager({ tokenContractId, ownerAddress, spenders, n
     }));
     if (!controller.signal.aborted) setRows(results.filter((r): r is NonNullable<typeof r> => r !== null));
     return () => controller.abort();
-  }, [validToken, validOwner, tokenContractId, ownerAddress, spenders, rpcUrl, preset.networkPassphrase, preset.rpcUrl, refresh]);
+  }, [validToken, validOwner, tokenContractId, ownerAddress, allSpenders, rpcUrl, preset.networkPassphrase, preset.rpcUrl, refresh]);
   useEffect(() => { void load(); }, [load]);
   const addCustom = () => {
     const address = custom.trim();
     if (!validAddress(address)) { setError('Enter a valid Stellar account or contract StrKey.'); return; }
-    if (spenders.some(s => s.address === address) || rows.some(r => r.spender.address === address)) { setError('This spender is already listed.'); return; }
-    setError(null); setRows(prev => [...prev, { spender: { address }, amount: null, error: 'Refresh to load allowance.' }]); setCustom('');
+    if (allSpenders.some(s => s.address === address)) { setError('This spender is already listed.'); return; }
+    setError(null); setExtraSpenders(prev => [...prev, { address }]); setCustom('');
   };
   const update = async (address: string, amount: bigint) => {
     if (!onUpdateAllowance || busy) return;
