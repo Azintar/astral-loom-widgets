@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Account, Address, Contract, StrKey, TransactionBuilder, rpc, scValToNative } from '@stellar/stellar-sdk';
 import { NETWORK_PRESETS, NetworkName, SIMULATION_SOURCE_ACCOUNT } from '../network';
 import './SacAllowanceManager.css';
@@ -20,7 +20,7 @@ export function SacAllowanceManager({ tokenContractId, ownerAddress, spenders, n
   const [rows, setRows] = useState<Array<{spender: SacSpender; amount: bigint | null; error?: string}>>([]);
   const [custom, setCustom] = useState('');
   const [extraSpenders, setExtraSpenders] = useState<SacSpender[]>([]);
-  const allSpenders = [...spenders, ...extraSpenders];
+  const allSpenders = useMemo(() => [...spenders, ...extraSpenders], [spenders, extraSpenders]);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [refresh, setRefresh] = useState(0);
